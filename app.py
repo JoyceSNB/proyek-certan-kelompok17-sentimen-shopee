@@ -56,6 +56,19 @@ CSS = """
 .info-kecil {font-size: .88rem; color: #4b5563; margin-top: 10px;}
 .dua-kolom {display: grid; grid-template-columns: 1fr 1fr; gap: 12px;}
 .lencana {display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .95rem;}
+#banner .chip-tombol {cursor: pointer; text-decoration: none; background: rgba(255,255,255,.95); color: #ee4d2d; font-weight: 700;}
+#tur-sorot {position: fixed; z-index: 9998; border: 3px solid #ff7337; border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(15,23,42,.6); pointer-events: none; transition: all .25s ease;}
+#tur-kotak {position: fixed; z-index: 9999; width: min(360px, calc(100vw - 24px)); background: #fff; color: #111827;
+  border-radius: 14px; padding: 16px 18px; box-shadow: 0 16px 40px rgba(0,0,0,.25); font-size: .93rem;}
+#tur-kotak .tur-langkah {font-size: .75rem; font-weight: 700; color: #ee4d2d; letter-spacing: .06em; text-transform: uppercase;}
+#tur-kotak h4 {margin: 4px 0 6px 0; font-size: 1.05rem; color: #111827;}
+#tur-kotak p {margin: 0 0 14px 0; color: #374151; line-height: 1.45;}
+#tur-kotak .tur-aksi {display: flex; justify-content: space-between; align-items: center; gap: 8px;}
+#tur-kotak button {border: none; border-radius: 10px; padding: 8px 14px; font-weight: 700; cursor: pointer; font-size: .88rem;}
+#tur-kotak .tur-lewati {background: #f1f5f9; color: #475569;}
+#tur-kotak .tur-lanjut {background: #ee4d2d; color: #fff;}
+#tur-kotak .tur-kembali {background: #fff7ed; color: #c2410c;}
 @media (max-width: 760px) {.ubin-wrap {grid-template-columns: repeat(2, 1fr);} .dua-kolom {grid-template-columns: 1fr;}}
 """
 
@@ -86,6 +99,7 @@ BANNER = """
   gaya bahasa (baku vs informal).</p>
   <div class="chips">
     <span class="chip">Proyek II · Kecerdasan Buatan (10S3001)</span>
+    <a class="chip chip-tombol" href="#" onclick="window.panduanUlang && window.panduanUlang(); return false;">Lihat panduan</a>
   </div>
 </div>
 """
@@ -273,7 +287,116 @@ def uji_file_bias(path_file, model):
 
 # ---------- Tampilan ----------
 _PARAM_BLOCKS = inspect.signature(gr.Blocks.__init__).parameters
-_GAYA = {"theme": TEMA, "css": CSS}
+PANDUAN_JS = r'''
+<script>
+(function () {
+  var TUR = {
+    "Satu Ulasan": [
+      ["#pilih-model", "Pilih model", "Pilih model yang dipakai untuk menganalisis: RoBERTa atau IndoBERT."],
+      ["#cek-normalisasi", "Normalisasi singkatan", "Centang jika ingin singkatan dan kata gaul diubah ke bentuk baku dulu sebelum dianalisis, misalnya 'bgs bgt' menjadi 'bagus banget'."],
+      ["#inp-satu", "Tulis ulasan", "Ketik atau tempel satu ulasan produk di sini. Bisa juga klik salah satu contoh ulasan di bawah tombol."],
+      ["#btn-satu", "Analisis", "Klik tombol ini untuk memprediksi sentimen ulasan."],
+      ["#hasil-satu", "Lihat hasil", "Hasil sentimen (positif, netral, atau negatif) muncul di sini, lengkap dengan skor keyakinan dan nama model."]
+    ],
+    "Banyak Ulasan": [
+      ["#inp-banyak", "Banyak ulasan sekaligus", "Ketik beberapa ulasan, satu ulasan per baris, lalu klik Analisis teks."],
+      ["#inp-file", "Upload file", "Atau upload file Excel/CSV yang punya kolom 'Teks Ulasan'. Jika ada kolom 'Label', akurasi dan metrik lain ikut dihitung."],
+      ["#btn-dataset", "Evaluasi dataset kelompok", "Klik untuk mengevaluasi model pada dataset kelompok: akurasi, precision, recall, F1, dan confusion matrix."],
+      ["#btn-banding", "Bandingkan model", "Klik untuk membandingkan RoBERTa dan IndoBERT, tanpa dan dengan normalisasi singkatan."]
+    ],
+    "Uji Bias Gaya Bahasa": [
+      ["#inp-baku", "Versi baku", "Tulis ulasan dengan bahasa baku."],
+      ["#inp-informal", "Versi informal", "Tulis ulasan yang sama dengan gaya informal atau singkatan."],
+      ["#btn-pasang", "Bandingkan", "Klik untuk melihat apakah label model berubah hanya karena gaya bahasanya berbeda."],
+      ["#btn-bias", "Uji banyak pasangan", "Klik untuk menguji semua pasangan kalimat sekaligus, tanpa dan dengan normalisasi, sehingga efek mitigasinya terlihat."]
+    ]
+  };
+
+  function sudah(tab) { try { return localStorage.getItem("panduan_kel17_" + tab) === "1"; } catch (e) { return false; } }
+  function tandai(tab) { try { localStorage.setItem("panduan_kel17_" + tab, "1"); } catch (e) {} }
+
+  var aktif = null;
+
+  function tutup() {
+    ["tur-sorot", "tur-kotak"].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); });
+    window.removeEventListener("resize", posisikan); window.removeEventListener("scroll", posisikan, true);
+    if (aktif) tandai(aktif.tab);
+    aktif = null;
+  }
+
+  function posisikan() {
+    if (!aktif) return;
+    var target = document.querySelector(aktif.langkah[aktif.i][0]);
+    var sorot = document.getElementById("tur-sorot"), kotak = document.getElementById("tur-kotak");
+    if (!target || !sorot || !kotak) return;
+    var r = target.getBoundingClientRect(), pad = 6;
+    sorot.style.top = (r.top - pad) + "px"; sorot.style.left = (r.left - pad) + "px";
+    sorot.style.width = (r.width + pad * 2) + "px"; sorot.style.height = (r.height + pad * 2) + "px";
+    var kh = kotak.offsetHeight, kw = kotak.offsetWidth;
+    var top = r.bottom + 14;
+    if (top + kh > window.innerHeight - 10) top = Math.max(10, r.top - kh - 14);
+    var left = Math.min(Math.max(10, r.left), window.innerWidth - kw - 10);
+    kotak.style.top = top + "px"; kotak.style.left = left + "px";
+  }
+
+  function tampil() {
+    var l = aktif.langkah[aktif.i];
+    var target = document.querySelector(l[0]);
+    if (!target) { if (aktif.i < aktif.langkah.length - 1) { aktif.i++; return tampil(); } return tutup(); }
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    var kotak = document.getElementById("tur-kotak");
+    var akhir = aktif.i === aktif.langkah.length - 1;
+    kotak.innerHTML =
+      '<div class="tur-langkah">Langkah ' + (aktif.i + 1) + " dari " + aktif.langkah.length + "</div>" +
+      "<h4>" + l[1] + "</h4><p>" + l[2] + "</p>" +
+      '<div class="tur-aksi"><button class="tur-lewati">Lewati</button><span>' +
+      (aktif.i > 0 ? '<button class="tur-kembali">Kembali</button> ' : "") +
+      '<button class="tur-lanjut">' + (akhir ? "Selesai" : "Lanjut") + "</button></span></div>";
+    kotak.querySelector(".tur-lewati").onclick = tutup;
+    kotak.querySelector(".tur-lanjut").onclick = function () { if (akhir) tutup(); else { aktif.i++; tampil(); } };
+    var kembali = kotak.querySelector(".tur-kembali");
+    if (kembali) kembali.onclick = function () { aktif.i--; tampil(); };
+    setTimeout(posisikan, 350); posisikan();
+  }
+
+  function mulai(tab, paksa) {
+    if (!TUR[tab] || (!paksa && sudah(tab)) || aktif) return;
+    aktif = { tab: tab, langkah: TUR[tab], i: 0 };
+    var sorot = document.createElement("div"); sorot.id = "tur-sorot";
+    var kotak = document.createElement("div"); kotak.id = "tur-kotak";
+    document.body.appendChild(sorot); document.body.appendChild(kotak);
+    window.addEventListener("resize", posisikan); window.addEventListener("scroll", posisikan, true);
+    tampil();
+  }
+
+  function tabAktif() {
+    var t = document.querySelector('button[role="tab"][aria-selected="true"]');
+    return t ? t.textContent.trim() : "Satu Ulasan";
+  }
+
+  window.panduanUlang = function () { tutup(); mulai(tabAktif(), true); };
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest('button[role="tab"]');
+    if (!t) return;
+    var nama = t.textContent.trim();
+    if (aktif && aktif.tab !== nama) tutup();
+    setTimeout(function () { mulai(nama, false); }, 500);
+  }, true);
+
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && aktif) tutup(); });
+
+  var tunggu = setInterval(function () {
+    if (document.querySelector("#pilih-model") && document.querySelector('button[role="tab"]')) {
+      clearInterval(tunggu);
+      setTimeout(function () { mulai(tabAktif(), false); }, 600);
+    }
+  }, 300);
+})();
+</script>
+'''
+
+_GAYA = {"theme": TEMA, "css": CSS, "head": PANDUAN_JS}
 _GAYA_DI_BLOCKS = {k: v for k, v in _GAYA.items() if k in _PARAM_BLOCKS}
 _GAYA_DI_LAUNCH = {k: v for k, v in _GAYA.items() if k not in _PARAM_BLOCKS}
 
@@ -282,8 +405,9 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
     gr.HTML(BANNER)
 
     with gr.Row(elem_classes="panel-atur"):
-        pilih_model = gr.Dropdown(PILIHAN_MODEL, value=MODEL_DEFAULT, label="Model", scale=1)
+        pilih_model = gr.Dropdown(PILIHAN_MODEL, value=MODEL_DEFAULT, label="Model", scale=1, elem_id="pilih-model")
         pakai_normalisasi = gr.Checkbox(
+            elem_id="cek-normalisasi",
             value=False, label="Normalisasi singkatan (mitigasi bias gaya bahasa)", scale=2,
             info="Ubah singkatan/slang ke bentuk baku sebelum diprediksi, misalnya 'bgs bgt' → 'bagus banget'",
         )
@@ -291,9 +415,9 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
     with gr.Tab("Satu Ulasan"):
         with gr.Row():
             with gr.Column(scale=3):
-                inp = gr.Textbox(label="Teks ulasan", lines=5,
+                inp = gr.Textbox(label="Teks ulasan", lines=5, elem_id="inp-satu",
                                  placeholder="contoh: barangnya bagus bgt, pengiriman cepat")
-                btn = gr.Button("Analisis", variant="primary")
+                btn = gr.Button("Analisis", variant="primary", elem_id="btn-satu")
                 gr.Examples(
                     ["Barangnya bagus banget, packing rapi, pengiriman cepat. Recommended!",
                      "sptunya empuk bgt, dipake seharian ga lecet 😍",
@@ -304,7 +428,7 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
                     inp, label="Contoh ulasan (klik untuk mengisi)",
                 )
             with gr.Column(scale=2):
-                out_info = gr.HTML('<div class="kartu"><div class="judul">Hasil sentimen</div>'
+                out_info = gr.HTML(elem_id="hasil-satu", value='<div class="kartu"><div class="judul">Hasil sentimen</div>'
                                    '<div class="kecil" style="margin-top:6px">Hasil akan muncul di sini.</div></div>')
                 out_skor = gr.Label(label="Skor tiap label", num_top_classes=3)
         btn.click(analisis_satu, [inp, pilih_model, pakai_normalisasi], [out_skor, out_info])
@@ -317,7 +441,7 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
         )
         with gr.Row():
             with gr.Column():
-                inp_banyak = gr.Textbox(label="Ulasan (satu per baris)", lines=6)
+                inp_banyak = gr.Textbox(label="Ulasan (satu per baris)", lines=6, elem_id="inp-banyak")
                 btn_teks = gr.Button("Analisis teks", variant="primary")
                 gr.Examples(
                     ["tasnya cantik, muat banyak barang\nsesuai pesanan\ntalinya putus baru 3 hari dipake\n"
@@ -325,10 +449,10 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
                     inp_banyak, label="Contoh beberapa ulasan (klik untuk mengisi)",
                 )
             with gr.Column():
-                inp_file = gr.File(label="Upload .xlsx / .csv", file_types=[".xlsx", ".csv"],
+                inp_file = gr.File(label="Upload .xlsx / .csv", file_types=[".xlsx", ".csv"], elem_id="inp-file",
                                    type="filepath")
                 btn_file = gr.Button("Analisis file", variant="primary")
-                btn_dataset = gr.Button("Evaluasi dataset kelompok", variant="primary")
+                btn_dataset = gr.Button("Evaluasi dataset kelompok", variant="primary", elem_id="btn-dataset")
         out_ringkas = gr.HTML()
         with gr.Row():
             out_kelas = gr.Dataframe(label="Metrik per kelas")
@@ -342,7 +466,7 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
         gr.Markdown("### Perbandingan RoBERTa vs IndoBERT\n"
                     "Membandingkan kedua model pada dataset kelompok, tanpa dan dengan normalisasi. "
                     "Proses ini menjalankan 4 kali evaluasi, tunggu sebentar.")
-        btn_banding = gr.Button("Perbandingan RoBERTa vs IndoBERT", variant="primary")
+        btn_banding = gr.Button("Perbandingan RoBERTa vs IndoBERT", variant="primary", elem_id="btn-banding")
         out_banding = gr.Dataframe(label="Perbandingan model", visible=False)
         btn_banding.click(bandingkan_model, None, out_banding)
 
@@ -353,11 +477,11 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
             "Centang **Normalisasi singkatan** di atas untuk mencoba mitigasinya."
         )
         with gr.Row():
-            inp_baku = gr.Textbox(label="Versi baku", lines=3,
+            inp_baku = gr.Textbox(label="Versi baku", lines=3, elem_id="inp-baku",
                                   placeholder="Barangnya sangat bagus dan pengirimannya cepat.")
-            inp_informal = gr.Textbox(label="Versi informal / singkatan", lines=3,
+            inp_informal = gr.Textbox(label="Versi informal / singkatan", lines=3, elem_id="inp-informal",
                                       placeholder="brgnya bgs bgt, ngirimnya cpt")
-        btn_pasang = gr.Button("Bandingkan", variant="primary")
+        btn_pasang = gr.Button("Bandingkan", variant="primary", elem_id="btn-pasang")
         gr.Examples(
             [["Barangnya sangat bagus dan pengirimannya cepat.", "brgnya bgs bgt, ngirimnya cpt"],
              ["Barang sesuai dengan pesanan.", "brg sesuai pesenan"],
@@ -375,7 +499,7 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
                     "dengan normalisasi. Jika tidak ada file yang diupload, dipakai file uji bias kelompok.")
         inp_file_bias = gr.File(label="Upload .xlsx / .csv (opsional)", file_types=[".xlsx", ".csv"],
                                 type="filepath")
-        btn_bias = gr.Button("Jalankan uji bias", variant="primary")
+        btn_bias = gr.Button("Jalankan uji bias", variant="primary", elem_id="btn-bias")
         out_bias_ringkas = gr.HTML()
         out_bias_tanpa = gr.Dataframe(label="Tanpa normalisasi", wrap=True)
         out_bias_dengan = gr.Dataframe(label="Dengan normalisasi (mitigasi)", wrap=True)
