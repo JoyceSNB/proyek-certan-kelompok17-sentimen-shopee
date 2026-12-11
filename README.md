@@ -131,7 +131,7 @@ python -m src.uji_bias
 | Model | Normalisasi | Akurasi | Precision (macro) | Recall (macro) | F1 (macro) |
 |---|---|---|---|---|---|
 | RoBERTa | Tidak | 65,83% | 70,49% | 65,83% | 57,33% |
-| RoBERTa | Ya | 67,50% | 77,79% | 67,50% | 57,45% |
+| RoBERTa | Ya | 67,50% | 77,84% | 67,50% | 57,48% |
 | IndoBERT | Tidak | 63,33% | 59,79% | 63,33% | 54,63% |
 | IndoBERT | Ya | 61,67% | 56,37% | 61,67% | 53,40% |
 
@@ -140,7 +140,7 @@ python -m src.uji_bias
 | Model | Normalisasi | Label berubah | Akurasi baku | Akurasi informal |
 |---|---|---|---|---|
 | RoBERTa | Tidak | 4 (16%) | 64% | 64% |
-| RoBERTa | Ya | 2 (8%) | 68% | 72% |
+| RoBERTa | Ya | 3 (12%) | 64% | 72% |
 | IndoBERT | Tidak | 2 (8%) | 72% | 72% |
 | IndoBERT | Ya | 2 (8%) | 72% | 68% |
 
@@ -149,4 +149,4 @@ python -m src.uji_bias
 - **Bias gaya bahasa:** diuji dengan membandingkan ulasan baku vs informal, dan dikurangi dengan normalisasi singkatan.
 - **Privasi:** hanya teks ulasan yang diproses, tanpa nama/ID akun; input tidak disimpan (UU PDP No. 27/2022).
 - **Transparansi:** menampilkan skor keyakinan, nama model, dan metrik evaluasi.
-- **Akuntabilitas:** hasil hanya alat bantu analisis, bukan dasar menilai penjual atau pembeli.r
+- **Akuntabilitas:** hasil hanya alat bantu analisis, bukan dasar menilai penjual atau pembeli.
