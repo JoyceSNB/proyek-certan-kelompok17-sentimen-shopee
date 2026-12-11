@@ -104,6 +104,10 @@ BANNER = """
 </div>
 """
 
+PESAN_UPLOAD_ULANG = ("Demi privasi, file upload langsung dihapus setelah dibaca. "
+                      "Silakan upload ulang file untuk menganalisis lagi (misalnya setelah ganti model).")
+
+
 def _hapus_upload(path_file):
     """Privasi: hapus salinan file upload dari folder sementara Gradio setelah dibaca."""
     if path_file and os.path.exists(path_file) and str(path_file) != str(PATH_DATASET) \
@@ -192,8 +196,13 @@ def analisis_file(path_file, model, normalisasi):
         raise gr.Error("Upload file .xlsx atau .csv terlebih dahulu.")
     try:
         df = baca_dataset(path_file)
+    except FileNotFoundError:
+        # File upload sudah dihapus setelah analisis sebelumnya (fitur privasi)
+        raise gr.Error(PESAN_UPLOAD_ULANG)
     except ValueError as e:
         raise gr.Error(str(e))
+    except Exception:
+        raise gr.Error("File tidak bisa dibaca. Pastikan file berformat .xlsx atau .csv yang valid.")
     finally:
         _hapus_upload(path_file)
     if df.empty:
@@ -257,8 +266,14 @@ def uji_file_bias(path_file, model):
     path = path_file or str(PATH_UJI_BIAS)
     try:
         df = baca_pasangan(path)
-    except (ValueError, FileNotFoundError) as e:
+    except FileNotFoundError:
+        if path_file:  # file upload sudah dihapus setelah uji sebelumnya (fitur privasi)
+            raise gr.Error(PESAN_UPLOAD_ULANG)
+        raise gr.Error("File uji bias kelompok tidak ditemukan di folder data/.")
+    except ValueError as e:
         raise gr.Error(str(e))
+    except Exception:
+        raise gr.Error("File tidak bisa dibaca. Pastikan file berformat .xlsx atau .csv yang valid.")
     finally:
         if path_file:
             _hapus_upload(path_file)
@@ -505,7 +520,6 @@ with gr.Blocks(title="Sentimen Ulasan Shopee - Kel 17", analytics_enabled=False,
         out_bias_dengan = gr.Dataframe(label="Dengan normalisasi (mitigasi)", wrap=True)
         btn_bias.click(uji_file_bias, [inp_file_bias, pilih_model],
                        [out_bias_ringkas, out_bias_tanpa, out_bias_dengan])
-
 
 
 if __name__ == "__main__":

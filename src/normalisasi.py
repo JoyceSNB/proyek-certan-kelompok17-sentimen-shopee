@@ -66,43 +66,62 @@ KAMUS = {
     "dlu": "dulu", "dl": "dulu", "mo": "mau", "mw": "mau", "pengen": "ingin",
 }
 
-FRASA = {r"\bb aja\b": "biasa saja", r"\bbiasa aja\b": "biasa saja", r"\bsize chart\b": "tabel ukuran"}
+FRASA = {
+    r"\bb aja\b": "biasa saja",
+    r"\bbiasa aja\b": "biasa saja",
+    r"\bsize chart\b": "tabel ukuran",
+    r"\bworth it to buy\b": "layak dibeli",  # harus sebelum "worth it"
+    r"\bworth it\b": "sepadan",
+}
 
-_POLA_KATA = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*|[^\sa-z0-9]+")
+# Kata (huruf/angka, boleh bersambung "-") atau kumpulan tanda baca/emoji
+_POLA_KATA = re.compile(r"[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*|[^\sA-Za-z0-9]+")
 
 
 def _ganti_kata(kata: str) -> str:
-    if not re.fullmatch(r"[a-z0-9-]+", kata):
+    """Ganti satu kata jika ada di kamus. Kata yang tidak diganti dibiarkan
+    persis seperti aslinya (termasuk huruf besar), supaya normalisasi hanya
+    mengubah singkatan/slang dan tidak mengubah hal lain."""
+    if not re.fullmatch(r"[A-Za-z0-9-]+", kata):
         return kata  # tanda baca / emoji dibiarkan
+    kecil = kata.lower()
     # kata ulang dengan angka 2: "sobek2" -> "sobek-sobek"
-    m = re.fullmatch(r"([a-z]+)2", kata)
+    m = re.fullmatch(r"([a-z]+)2", kecil)
     if m:
         dasar = _ganti_kata(m.group(1))
         return f"{dasar}-{dasar}"
-    if kata in KAMUS:
-        return KAMUS[kata]
+    if kecil in KAMUS:
+        # entri yang sudah baku (mis. "kecewa": "kecewa") tidak mengubah huruf besar
+        return kata if KAMUS[kecil] == kecil else KAMUS[kecil]
     # akhiran -nya / -ny: "brgnya" -> "barangnya"
     for akhiran in ("nya", "ny"):
-        if kata.endswith(akhiran) and kata[: -len(akhiran)] in KAMUS:
-            dasar = KAMUS[kata[: -len(akhiran)]]
+        if kecil.endswith(akhiran) and kecil[: -len(akhiran)] in KAMUS:
+            dasar = KAMUS[kecil[: -len(akhiran)]]
             return f"{dasar}nya" if dasar else kata
     return kata
 
 
 def normalisasi_teks(teks: str) -> str:
-    """Kembalikan teks yang singkatan/slang-nya sudah diubah ke bentuk baku."""
-    teks = str(teks).lower()
-    teks = re.sub(r"(.)\1{2,}", r"\1", teks)  # huruf berulang >2 kali
+    """Kembalikan teks yang singkatan/slang-nya sudah diubah ke bentuk baku.
+
+    Catatan:
+    - Huruf besar/kecil TIDAK diubah untuk kata yang bukan singkatan, karena
+      model RoBERTa membedakan huruf besar dan kecil. Dengan begitu, perubahan
+      hasil prediksi benar-benar karena singkatan yang dinormalisasi.
+    - Huruf berulang hanya dipendekkan untuk huruf (bukan angka), supaya
+      "baguuus" -> "bagus" tetapi "150000" tetap "150000".
+    """
+    teks = str(teks)
+    teks = re.sub(r"([A-Za-z])\1{2,}", r"\1", teks)  # huruf berulang >2 kali
     for pola, ganti in FRASA.items():
-        teks = re.sub(pola, ganti, teks)
+        teks = re.sub(pola, ganti, teks, flags=re.IGNORECASE)
     potongan = [_ganti_kata(k) for k in _POLA_KATA.findall(teks)]
     hasil = ""
     for p in potongan:
         if not p:
-            continue
-        if hasil and re.match(r"[a-z0-9]", p):
-            hasil += " "
-        elif hasil and not re.match(r"[,.!?;:)]", p):
+            continue  # kata pengisi yang dihapus (sih, deh, dong, ...)
+        # spasi sebelum token, kecuali tanda baca penutup atau setelah kurung buka
+        if hasil and not re.match(r"[,.!?;:)\]]", p) and not hasil.endswith(("(", "[")):
             hasil += " "
         hasil += p
     return re.sub(r"\s+", " ", hasil).strip()

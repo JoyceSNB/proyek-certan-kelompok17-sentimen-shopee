@@ -3,7 +3,7 @@
 **Proyek II Kecerdasan Buatan (10S3001) – Kelompok 17**
 Tema: Natural Language Processing (NLP)
 
-Aplikasi web berbasis **Gradio** untuk menganalisis sentimen (**positif, netral, negatif**) ulasan produk Shopee berbahasa Indonesia menggunakan model **Transformer pretrained (RoBERTa dan IndoBERT)** dari Hugging Face. Aplikasi juga mengevaluasi kinerja model dan menguji **bias gaya bahasa** (baku vs informal/singkatan), lengkap dengan fitur **mitigasi** berupa normalisasi singkatan.
+Aplikasi web berbasis **Gradio** untuk menganalisis sentimen (**positif, netral, negatif**) ulasan produk Shopee berbahasa Indonesia menggunakan model **Transformer pretrained (RoBERTa dan IndoBERT)** dari Hugging Face. Aplikasi juga mengevaluasi kinerja model dan menguji **bias gaya bahasa** (baku vs informal/singkatan), dilengkapi fitur normalisasi singkatan sebagai mitigasi.
 
 ---
 
@@ -11,49 +11,39 @@ Aplikasi web berbasis **Gradio** untuk menganalisis sentimen (**positif, netral,
 
 | Tab | Fungsi |
 |---|---|
-| **1. Satu Ulasan** | Memprediksi sentimen satu ulasan beserta skor keyakinan tiap label dan nama model. |
-| **2. Banyak Ulasan** | Memprediksi banyak ulasan sekaligus (diketik per baris atau upload Excel/CSV). Jika ada kolom `Label`, ditampilkan akurasi, precision, recall, F1, dan confusion matrix. Tombol **Bandingkan model** membandingkan RoBERTa vs IndoBERT. |
-| **3. Uji Bias Gaya Bahasa** | Membandingkan prediksi ulasan yang isinya sama tetapi ditulis baku dan informal, lalu menghitung persentase label yang berubah, tanpa dan dengan normalisasi. |
+| **Satu Ulasan** | Memprediksi sentimen satu ulasan beserta skor keyakinan dan nama model. |
+| **Banyak Ulasan** | Memprediksi banyak ulasan sekaligus (diketik per baris atau upload Excel/CSV). Jika ada kolom `Label`, ditampilkan akurasi, precision, recall, F1, dan confusion matrix. Tersedia juga perbandingan RoBERTa vs IndoBERT. |
+| **Uji Bias Gaya Bahasa** | Membandingkan prediksi ulasan yang isinya sama tetapi ditulis baku dan informal, lalu menghitung persentase label yang berubah, tanpa dan dengan normalisasi. |
 
-Di bagian atas aplikasi terdapat pilihan:
-- **Model**: RoBERTa atau IndoBERT.
-- **Normalisasi singkatan (mitigasi bias)**: mengubah singkatan/slang ke bentuk baku sebelum diprediksi, misalnya `brg bgs bgt` → `barang bagus banget`.
+Di bagian atas aplikasi terdapat pilihan **model** (RoBERTa / IndoBERT) dan **normalisasi singkatan**, misalnya `brg bgs bgt` → `barang bagus banget`.
 
 ## Alur Integrasi
 
 ```
 Pengguna memasukkan data        → ketik ulasan / upload file Excel-CSV
         ↓
-Gradio menerima input           → gr.Textbox, gr.File, pilihan model, centang normalisasi
+Gradio menerima input           → textbox, upload file, pilihan model, centang normalisasi
         ↓
-Fungsi Python memproses input   → analisis_satu(), baca_dataset(), normalisasi_teks()
+Fungsi Python memproses input   → baca data, normalisasi singkatan (opsional)
         ↓
-Model AI melakukan inferensi    → RoBERTa / IndoBERT (pipeline Hugging Face)
+Model AI melakukan inferensi    → RoBERTa / IndoBERT (Hugging Face Transformers)
         ↓
 Gradio menampilkan hasil        → label + skor, tabel, confusion matrix, hasil uji bias
 ```
 
 ## Model
 
-| Nama di aplikasi | Model Hugging Face | Data latih |
-|---|---|---|
-| RoBERTa | [`w11wo/indonesian-roberta-base-sentiment-classifier`](https://huggingface.co/w11wo/indonesian-roberta-base-sentiment-classifier) | SmSA (IndoNLU) |
-| IndoBERT | [`mdhugol/indonesia-bert-sentiment-classification`](https://huggingface.co/mdhugol/indonesia-bert-sentiment-classification) | Dataset sentimen Prosa (IndoNLU) |
+| Nama di aplikasi | Model Hugging Face |
+|---|---|
+| RoBERTa | [`w11wo/indonesian-roberta-base-sentiment-classifier`](https://huggingface.co/w11wo/indonesian-roberta-base-sentiment-classifier) |
+| IndoBERT | [`mdhugol/indonesia-bert-sentiment-classification`](https://huggingface.co/mdhugol/indonesia-bert-sentiment-classification) |
 
-Kedua model dijalankan **di komputer sendiri**; teks ulasan tidak dikirim ke server luar. Unduhan pertama sekitar 500 MB per model, setelah itu model dipakai dari salinan lokal.
+Kedua model dijalankan di komputer sendiri, sehingga teks ulasan tidak dikirim ke server luar.
 
 ## Dataset
 
-- `data/Kel17_Dataset_Ulasan_Shopee.xlsx`: **120 ulasan** berlabel dari 6 kategori produk (20 ulasan per kategori), dengan komposisi seimbang **40 positif, 40 netral, 40 negatif**.
-
-  | Anggota | Kategori |
-  |---|---|
-  | Joyce | Tas Wanita, Sepatu Wanita |
-  | Rouli | Perawatan & Kecantikan, Fashion Bayi & Anak |
-  | Leona | Buku & Alat Tulis, Kesehatan |
-
-  Label ditentukan dari **isi teks ulasan** (bukan dari rating bintang) dan diperiksa ulang oleh anggota lain.
-- `data/Kel17_Uji_Bias_Baku_Informal.xlsx`: **25 pasangan kalimat** baku vs informal dengan isi yang sama (8 positif, 8 negatif, 9 netral), disusun dengan bantuan AI dan diperiksa tim.
+- `data/Kel17_Dataset_Ulasan_Shopee.xlsx`: **120 ulasan** Shopee berlabel dari 6 kategori produk, dengan komposisi seimbang **40 positif, 40 netral, 40 negatif**.
+- `data/Kel17_Uji_Bias_Baku_Informal.xlsx`: **25 pasangan kalimat** baku vs informal dengan isi yang sama, untuk uji bias gaya bahasa.
 
 ## Struktur Folder
 
@@ -63,54 +53,76 @@ proyek-certan-kelompok17-sentimen-shopee/
 ├── requirements.txt       # daftar library
 ├── README.md
 ├── src/
-│   ├── model.py           # memuat model RoBERTa/IndoBERT & prediksi
+│   ├── model.py           # memuat model & prediksi
 │   ├── normalisasi.py     # kamus singkatan (mitigasi bias gaya bahasa)
 │   ├── evaluasi.py        # akurasi, precision, recall, F1, confusion matrix
-│   └── uji_bias.py        # uji bias baku vs informal + efek mitigasi
-├── data/
-│   ├── Kel17_Dataset_Ulasan_Shopee.xlsx
-│   └── Kel17_Uji_Bias_Baku_Informal.xlsx
+│   └── uji_bias.py        # uji bias baku vs informal
+├── data/                  # dataset ulasan & pasangan uji bias
 ├── hasil/                 # output evaluasi (Excel & gambar)
 └── docs/                  # dokumen laporan & diagram
 ```
 
-## Cara Instalasi (Windows + VS Code)
+## Cara Menjalankan
 
-Syarat: **Python 3.10 atau lebih baru** dan Git.
+### 1. Persiapan
+- Python **3.10 atau lebih baru** ([python.org](https://www.python.org/downloads/)). Saat instalasi di Windows, centang **Add Python to PATH**.
+- Git ([git-scm.com](https://git-scm.com/downloads)).
+- Koneksi internet saat pertama kali menjalankan (untuk mengunduh library dan model).
 
+### 2. Unduh proyek
 ```powershell
 git clone https://github.com/JoyceSNB/proyek-certan-kelompok17-sentimen-shopee.git
 cd proyek-certan-kelompok17-sentimen-shopee
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
 ```
 
-Jika muncul error *"running scripts is disabled on this system"* saat activate, jalankan dulu:
+### 3. Buat dan aktifkan virtual environment
+**Windows (PowerShell / terminal VS Code)**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+Jika muncul error *"running scripts is disabled on this system"*, jalankan sekali perintah berikut lalu ulangi activate:
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-## Cara Menjalankan
+**macOS / Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-**Aplikasi Gradio**
+Jika berhasil, muncul tulisan `(.venv)` di awal baris terminal.
+
+### 4. Instal library
+```powershell
+python -m pip install -r requirements.txt
+```
+Proses ini memakan waktu beberapa menit karena mengunduh PyTorch dan Transformers.
+
+### 5. Jalankan aplikasi
 ```powershell
 python app.py
 ```
-Buka alamat yang muncul di terminal (biasanya http://127.0.0.1:7860). Tekan `Ctrl + C` di terminal untuk mematikan.
+Buka alamat yang muncul di terminal (biasanya **http://127.0.0.1:7860**) di browser.
 
-**Evaluasi model** (hasil disimpan di folder `hasil/`)
+> Saat pertama kali menganalisis, model diunduh otomatis dari Hugging Face (sekitar 500 MB per model). Setelah itu model disimpan di komputer dan tidak perlu diunduh lagi.
+
+Untuk mematikan aplikasi, tekan `Ctrl + C` di terminal.
+
+### 6. Menjalankan evaluasi dan uji bias (opsional)
+Hasil disimpan otomatis di folder `hasil/`.
 ```powershell
 python -m src.evaluasi --model RoBERTa
 python -m src.evaluasi --model IndoBERT
-```
-Menjalankan satu model per perintah lebih hemat RAM. Hasil kedua model otomatis digabung di `hasil/perbandingan_model.xlsx`, beserta `confusion_matrix_<model>.png` dan `metrik_per_kelas_<model>.xlsx`.
-
-**Uji bias gaya bahasa**
-```powershell
 python -m src.uji_bias
 ```
-Hasil disimpan di `hasil/hasil_uji_bias.xlsx` (sheet Ringkasan + satu sheet per model dan skenario).
+
+### Cara memakai aplikasi
+1. Pilih **model** dan centang **normalisasi singkatan** jika ingin.
+2. **Satu Ulasan**: ketik ulasan, klik **Analisis**.
+3. **Banyak Ulasan**: ketik beberapa ulasan (satu per baris) atau upload file `.xlsx`/`.csv` berkolom `Teks Ulasan`, atau klik **Evaluasi dataset kelompok**.
+4. **Uji Bias Gaya Bahasa**: isi versi baku dan informal, klik **Bandingkan**, atau klik **Jalankan uji bias** untuk menguji semua pasangan sekaligus.
 
 ## Hasil
 
@@ -119,26 +131,22 @@ Hasil disimpan di `hasil/hasil_uji_bias.xlsx` (sheet Ringkasan + satu sheet per 
 | Model | Normalisasi | Akurasi | Precision (macro) | Recall (macro) | F1 (macro) |
 |---|---|---|---|---|---|
 | RoBERTa | Tidak | 65,83% | 70,49% | 65,83% | 57,33% |
-| **RoBERTa** | **Ya** | **67,50%** | **77,79%** | **67,50%** | **57,45%** |
+| RoBERTa | Ya | 67,50% | 77,79% | 67,50% | 57,45% |
 | IndoBERT | Tidak | 63,33% | 59,79% | 63,33% | 54,63% |
 | IndoBERT | Ya | 61,67% | 56,37% | 61,67% | 53,40% |
-
-Kedua model sangat baik mengenali ulasan positif dan negatif (recall 87,5–100%), tetapi lemah pada kelas netral (recall 7,5–10%), terutama pada ulasan campuran yang berisi pujian sekaligus keluhan.
 
 **Uji bias gaya bahasa (25 pasangan)**
 
 | Model | Normalisasi | Label berubah | Akurasi baku | Akurasi informal |
 |---|---|---|---|---|
 | RoBERTa | Tidak | 4 (16%) | 64% | 64% |
-| **RoBERTa** | **Ya** | **2 (8%)** | 68% | **72%** |
+| RoBERTa | Ya | 2 (8%) | 68% | 72% |
 | IndoBERT | Tidak | 2 (8%) | 72% | 72% |
 | IndoBERT | Ya | 2 (8%) | 72% | 68% |
 
-Normalisasi singkatan menurunkan perubahan label pada RoBERTa dari 16% menjadi 8%. IndoBERT sejak awal lebih stabil terhadap gaya bahasa, sehingga normalisasi tidak memberi perbaikan.
-
 ## Etika Penggunaan AI
 
-- **Mitigasi bias gaya bahasa:** fitur uji bias membandingkan prediksi ulasan baku vs informal/singkatan untuk melihat perubahan label, dan normalisasi singkatan dipakai untuk menguranginya.
-- **Privasi data:** hanya teks ulasan yang diproses, tanpa nama/ID akun. Model berjalan secara lokal, input tidak disimpan, file upload dihapus setelah dibaca, dan analitik Gradio dimatikan (UU PDP No. 27/2022).
-- **Transparansi:** aplikasi menampilkan skor keyakinan, nama model, serta akurasi, precision, recall, F1, dan confusion matrix.
-- **Akuntabilitas:** hasil hanya alat bantu analisis, bukan dasar untuk menilai penjual atau pembeli.
+- **Bias gaya bahasa:** diuji dengan membandingkan ulasan baku vs informal, dan dikurangi dengan normalisasi singkatan.
+- **Privasi:** hanya teks ulasan yang diproses, tanpa nama/ID akun; input tidak disimpan (UU PDP No. 27/2022).
+- **Transparansi:** menampilkan skor keyakinan, nama model, dan metrik evaluasi.
+- **Akuntabilitas:** hasil hanya alat bantu analisis, bukan dasar menilai penjual atau pembeli.r
