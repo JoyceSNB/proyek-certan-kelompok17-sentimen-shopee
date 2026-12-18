@@ -1,6 +1,8 @@
+import base64
 import html
 import inspect
 import os
+from pathlib import Path
 
 import gradio as gr
 import pandas as pd
@@ -25,22 +27,22 @@ WARNA_LABEL = {
 
 CSS = """
 .gradio-container {max-width: 1180px !important; margin: auto !important;}
-#banner {background: linear-gradient(120deg, #ee4d2d 0%, #ff7337 60%, #ffa24d 100%);
-  border-radius: 18px; padding: 26px 30px; color: #fff; box-shadow: 0 10px 28px rgba(238,77,45,.25);}
+#banner {background: linear-gradient(120deg, #c97b84 0%, #d98f97 60%, #e8b4b8 100%);
+  border-radius: 18px; padding: 26px 30px; color: #fff; box-shadow: 0 10px 28px rgba(201,123,132,.25);}
 #banner h1 {margin: 0 0 6px 0; font-size: 1.7rem; line-height: 1.25; color: #fff;
   display: flex; align-items: center; gap: 10px;}
 #banner p {margin: 0; opacity: .95; font-size: .98rem; color: #fff;}
 #banner b {color: #fff;}
-#banner .kelompok {display: inline-block; background: #fff; color: #ee4d2d; font-weight: 800;
+#banner .kelompok {display: inline-block; background: #fff; color: #c97b84; font-weight: 800;
   letter-spacing: .12em; font-size: .95rem; padding: 6px 16px; border-radius: 999px; margin-bottom: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,.12);}
 #banner .chips {margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px;}
 #banner .chip {background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35);
   padding: 4px 12px; border-radius: 999px; font-size: .82rem; color: #fff;}
 .panel-atur input[type="checkbox"] {width: 20px !important; height: 20px !important;
-  border: 2px solid #ee4d2d !important; border-radius: 5px !important; background-color: #fff;}
-.panel-atur input[type="checkbox"]:checked {background-color: #ee4d2d !important;}
-.panel-atur {border: 1px solid #fed7aa !important; background: #fff7ed !important;
+  border: 2px solid #c97b84 !important; border-radius: 5px !important; background-color: #fff;}
+.panel-atur input[type="checkbox"]:checked {background-color: #c97b84 !important;}
+.panel-atur {border: 1px solid #ecd0d0 !important; background: #f9eded !important;
   border-radius: 14px !important; padding: 6px 10px !important;}
 .kartu {border-radius: 14px; padding: 18px 20px; border: 1px solid #e5e7eb; background: #ffffff;
   color: #111827; box-shadow: 0 2px 10px rgba(0,0,0,.04);}
@@ -50,56 +52,121 @@ CSS = """
 .bar {height: 10px; border-radius: 99px; background: #e5e7eb; overflow: hidden; margin: 8px 0 4px 0;}
 .bar > span {display: block; height: 100%; border-radius: 99px;}
 .ubin-wrap {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;}
-.ubin {border-radius: 14px; padding: 14px 16px; background: #fff7ed; border: 1px solid #fed7aa; color: #111827;}
-.ubin .nilai {font-size: 1.6rem; font-weight: 800; color: #c2410c;}
+.ubin {border-radius: 14px; padding: 14px 16px; background: #f9eded; border: 1px solid #ecd0d0; color: #111827;}
+.ubin .nilai {font-size: 1.6rem; font-weight: 800; color: #9c5a63;}
 .ubin .nama {font-size: .8rem; color: #6b7280; text-transform: uppercase; letter-spacing: .05em;}
 .info-kecil {font-size: .88rem; color: #4b5563; margin-top: 10px;}
 .dua-kolom {display: grid; grid-template-columns: 1fr 1fr; gap: 12px;}
 .lencana {display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: .95rem;}
-#banner .chip-tombol {cursor: pointer; text-decoration: none; background: rgba(255,255,255,.95); color: #ee4d2d; font-weight: 700;}
-#tur-sorot {position: fixed; z-index: 9998; border: 3px solid #ff7337; border-radius: 14px;
+#banner .chip-tombol {cursor: pointer; text-decoration: none; background: rgba(255,255,255,.95); color: #c97b84; font-weight: 700;}
+#tur-sorot {position: fixed; z-index: 9998; border: 3px solid #d98f97; border-radius: 14px;
   box-shadow: 0 0 0 9999px rgba(15,23,42,.6); pointer-events: none; transition: all .25s ease;}
 #tur-kotak {position: fixed; z-index: 9999; width: min(360px, calc(100vw - 24px)); background: #fff; color: #111827;
   border-radius: 14px; padding: 16px 18px; box-shadow: 0 16px 40px rgba(0,0,0,.25); font-size: .93rem;}
-#tur-kotak .tur-langkah {font-size: .75rem; font-weight: 700; color: #ee4d2d; letter-spacing: .06em; text-transform: uppercase;}
+#tur-kotak .tur-langkah {font-size: .75rem; font-weight: 700; color: #c97b84; letter-spacing: .06em; text-transform: uppercase;}
 #tur-kotak h4 {margin: 4px 0 6px 0; font-size: 1.05rem; color: #111827;}
 #tur-kotak p {margin: 0 0 14px 0; color: #374151; line-height: 1.45;}
 #tur-kotak .tur-aksi {display: flex; justify-content: space-between; align-items: center; gap: 8px;}
 #tur-kotak button {border: none; border-radius: 10px; padding: 8px 14px; font-weight: 700; cursor: pointer; font-size: .88rem;}
 #tur-kotak .tur-lewati {background: #f1f5f9; color: #475569;}
-#tur-kotak .tur-lanjut {background: #ee4d2d; color: #fff;}
-#tur-kotak .tur-kembali {background: #fff7ed; color: #c2410c;}
+#tur-kotak .tur-lanjut {background: #c97b84; color: #fff;}
+#tur-kotak .tur-kembali {background: #f9eded; color: #9c5a63;}
 @media (max-width: 760px) {.ubin-wrap {grid-template-columns: repeat(2, 1fr);} .dua-kolom {grid-template-columns: 1fr;}}
+
+body, .gradio-container {background:#d4b5b5 !important;}
+.gradio-container {font-family:'Nunito','Plus Jakarta Sans',system-ui,sans-serif;}
+#banner {display:flex !important; align-items:center; gap:24px; background:#f4e6e6 !important;
+  border-radius:32px !important; padding:24px 30px !important; box-shadow:0 14px 34px rgba(90,40,50,.16) !important; color:#4a2f33 !important;}
+#banner .logo {width:104px; height:104px; border-radius:26px; flex-shrink:0; box-shadow:0 8px 20px rgba(90,40,50,.18);}
+#banner .teks {flex:1; min-width:0;}
+#banner h1 {color:#4a2f33 !important; font-size:1.9rem !important; font-weight:800;}
+#banner p {color:#6e4d52 !important;}
+#banner b {color:#4a2f33 !important;}
+#banner .kelompok {background:#c97b84 !important; color:#fff !important; box-shadow:none !important;}
+#banner .chip {background:#fff !important; color:#8a4f58 !important; border:none !important; font-weight:600;}
+#banner .chip-tombol {color:#8a4f58 !important;}
+.panel-atur {background:#f4e6e6 !important; border:none !important; border-radius:26px !important;
+  box-shadow:0 8px 22px rgba(90,40,50,.10) !important;}
+.kartu {background:#fff8f8 !important; border:none !important; border-radius:26px !important;
+  box-shadow:0 8px 22px rgba(90,40,50,.09) !important;}
+.kartu .judul {color:#9a7478 !important;}
+.ubin {background:#f4e6e6 !important; border:none !important; border-radius:22px !important;}
+.ubin .nilai {color:#8a4f58 !important;}
+.ubin .nama {color:#9a7478 !important;}
+.bar {background:#efdcdc !important;}
+button[role="tab"] {border-radius:999px !important; background:#f4e6e6 !important; color:#7a5058 !important;
+  border:none !important; font-weight:700 !important; padding:8px 18px !important; margin-right:6px;}
+button[role="tab"][aria-selected="true"] {background:#c97b84 !important; color:#fff !important;}
+button.primary, button.secondary {border-radius:999px !important; font-weight:700 !important;}
+textarea, input[type="text"] {border-radius:18px !important;}
+.block, .form {border-radius:22px !important;}
+:root, :root.dark, html.dark, .dark, body.dark {
+  --body-text-color:#4a2f33; --body-text-color-subdued:#7a5a5f;
+  --block-background-fill:#f4e6e6; --block-label-text-color:#7a5058; --block-title-text-color:#4a2f33;
+  --input-background-fill:#ffffff; --input-text-color:#4a2f33; --input-border-color:#e5c9c9;
+  --background-fill-primary:#fff8f8; --background-fill-secondary:#f9eded;
+  --panel-background-fill:#f4e6e6; --body-background-fill:#d4b5b5;
+  --border-color-primary:#ecd0d0; --table-even-background-fill:#fbf3f3; --table-odd-background-fill:#fff8f8;
+  --button-secondary-background-fill:#f4e6e6; --button-secondary-text-color:#7a5058;
+  --checkbox-label-text-color:#4a2f33; --color-accent-soft:#f9eded;
+}
+.kartu, .kartu * {color:#3a2a2e;}
+#banner .logo {display:block;}
 """
 
 TEMA = gr.themes.Soft(
-    primary_hue=gr.themes.colors.orange,
+    primary_hue=gr.themes.colors.pink,
     secondary_hue=gr.themes.colors.slate,
     neutral_hue=gr.themes.colors.slate,
     radius_size=gr.themes.sizes.radius_lg,
     font=[gr.themes.GoogleFont("Plus Jakarta Sans"), "ui-sans-serif", "system-ui", "sans-serif"],
 ).set(
-    button_primary_background_fill="#ee4d2d",
-    button_primary_background_fill_hover="#d73211",
+    button_primary_background_fill="#c97b84",
+    button_primary_background_fill_hover="#b3626c",
     button_primary_text_color="#ffffff",
-    checkbox_border_color="#ee4d2d",
-    checkbox_border_color_dark="#ff7337",
+    checkbox_border_color="#c97b84",
+    checkbox_border_color_dark="#d98f97",
     checkbox_border_width="2px",
     checkbox_background_color="#ffffff",
-    checkbox_background_color_selected="#ee4d2d",
-    checkbox_border_color_selected="#ee4d2d",
+    checkbox_background_color_selected="#c97b84",
+    checkbox_border_color_selected="#c97b84",
 )
 
-BANNER = """
+_LOGO_SVG = """
+<svg class="logo" viewBox="0 0 104 104" xmlns="http://www.w3.org/2000/svg" width="104" height="104" role="img" aria-label="Logo Kelompok 17">
+  <rect x="0" y="0" width="104" height="104" rx="26" fill="#fbeff0"/>
+  <path d="M38 38 Q38 18 52 18 Q66 18 66 38" fill="none" stroke="#b3626c" stroke-width="4" stroke-linecap="round"/>
+  <rect x="22" y="36" width="60" height="46" rx="10" fill="#c97b84"/>
+  <g stroke="#fbeff0" stroke-width="1.2" opacity=".7">
+    <line x1="36" y1="60" x2="52" y2="52"/><line x1="52" y1="52" x2="68" y2="60"/>
+    <line x1="36" y1="60" x2="52" y2="70"/><line x1="52" y1="70" x2="68" y2="60"/>
+  </g>
+  <circle cx="36" cy="60" r="7" fill="#f9d7db"/>
+  <circle cx="52" cy="52" r="6" fill="#ffffff"/>
+  <circle cx="68" cy="60" r="7" fill="#b3626c"/>
+  <circle cx="52" cy="70" r="4" fill="#fbeff0"/>
+  <path d="M32.5 59.5 Q36 63 39.5 59.5" fill="none" stroke="#b3626c" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="49.5" y1="53" x2="54.5" y2="53" stroke="#c97b84" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M64.5 63 Q68 59.5 71.5 63" fill="none" stroke="#fbeff0" stroke-width="1.6" stroke-linecap="round"/>
+  <g transform="rotate(12 78 32)">
+    <rect x="70" y="26" width="16" height="12" rx="2.5" fill="#ffffff"/>
+    <text x="78" y="35" font-size="8" font-family="Arial, sans-serif" font-weight="700" fill="#b3626c" text-anchor="middle">17</text>
+  </g>
+</svg>
+"""
+
+BANNER = f"""
 <div id="banner">
-  <div class="kelompok">KELOMPOK 17</div>
-  <h1><svg class="ikon-judul" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/><path d="M2.5 3.5h2.8l2.4 11.2a1.8 1.8 0 0 0 1.8 1.4h8.3a1.8 1.8 0 0 0 1.7-1.3l1.9-7.3H6.2"/></svg>Analisis Sentimen Ulasan Shopee</h1>
-  <p>Klasifikasi ulasan produk berbahasa Indonesia menjadi <b>positif</b>, <b>netral</b>, atau
-  <b>negatif</b> dengan model Transformer pretrained, dilengkapi evaluasi akurasi dan uji bias
-  gaya bahasa (baku vs informal).</p>
-  <div class="chips">
-    <span class="chip">Proyek II · Kecerdasan Buatan (10S3001)</span>
-    <a class="chip chip-tombol" href="#" onclick="window.panduanUlang && window.panduanUlang(); return false;">Lihat panduan</a>
+  {_LOGO_SVG}
+  <div class="teks">
+    <div class="kelompok">KELOMPOK 17</div>
+    <h1>Analisis Sentimen Ulasan Shopee</h1>
+    <p>Klasifikasi ulasan produk berbahasa Indonesia menjadi <b>positif</b>, <b>netral</b>, atau
+    <b>negatif</b> dengan model Transformer pretrained, dilengkapi evaluasi dan uji bias gaya bahasa.</p>
+    <div class="chips">
+      <span class="chip">Proyek II · Kecerdasan Buatan (10S3001)</span>
+      <a class="chip chip-tombol" href="#" onclick="window.panduanUlang && window.panduanUlang(); return false;">Lihat panduan</a>
+    </div>
   </div>
 </div>
 """
