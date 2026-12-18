@@ -1,0 +1,21 @@
+# Lingkungan Python (instal sendiri lewat requirements.txt)
+venv/
+.venv/
+env/
+__pycache__/
+*.pyc
+
+# Cache Hugging Face / model
+.cache/
+models/
+
+# Gradio & editor
+.gradio/
+flagged/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# File sementara Excel/Word
+~$*
